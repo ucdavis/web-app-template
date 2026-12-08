@@ -17,6 +17,7 @@ If you need the app to run on ports other than the default `5165` (API) and `517
 3. `client/vite.config.ts` → change `server.port` and the fallback backend URL used by `target`.
 4. `.devcontainer/devcontainer.json` → update `containerEnv.ASPNETCORE_URLS`, `forwardPorts`, and `portsAttributes` so port auto-forwarding stays in sync.
 5. Root `package.json` → update the backend health URLs in `start:client:debug` and `start:client:when-server-ready`.
+6. Set `A11Y_BASE_URL` to the Vite URL when running the accessibility suite. For example, if Vite runs on port 5174, run `A11Y_BASE_URL=http://localhost:5174 npm run test:a11y` from the repository root.
 
 ## 3. Microsoft Entra ID (Azure AD) App Sign-In Setup
 
@@ -289,11 +290,13 @@ The `CI/CD` workflow:
 - Deploys pushes to `main` to the `test` environment without changing infrastructure or App Service settings.
 - Supports manual package deployments to `test` or `prod`.
 
+Keep **Accessibility** optional in the repository rules for `main` to use the template's merge policy. Reviewers can inspect a failed check on a PR or merge-queue commit. Deployments rerun the suite inside the target environment's queue. Any axe violation triggers a warning in test and stops production. [Accessibility check outcomes](README.md#accessibility-checks)
+
 Before the first package deployment, run the manual `Configure Azure` workflow for the target environment. Run it again whenever Bicep, deployment settings, GitHub Environment variables, or GitHub Environment secrets change. Wait for configuration to finish before starting a package deployment. Both workflows use the same environment-specific FIFO concurrency queue, so configuration and package deployment for one environment cannot overlap, pending operations do not displace one another, and running operations are not canceled. The `test` and `prod` queues are independent, and GitHub retains up to 100 pending operations in each queue.
 
 For production, complete the manual [SQL connectivity prerequisite](infrastructure/azure/README.md#production-sql-connectivity) before deploying the first package.
 
-For local deployment:
+The local deployment scripts bypass GitHub Actions. Verify the accessibility results for the checkout you build or the prebuilt package you deploy. Follow the [operator checks for direct shell deployments](infrastructure/azure/README.md#direct-shell-deployments).
 
 ```bash
 export APP_NAME="<app-name>"
@@ -392,6 +395,12 @@ Remove or rewrite sample artifacts so they do not ship:
 
 Discard unused assets, tests, and mock data that referenced the template demos.
 
+### Customize the accessibility journeys
+
+Replace the examples in `client/e2e/accessibility.spec.ts` with your application's public and signed-in tasks, including role restrictions and validation errors. Tag journeys that can run anonymously against the deployed test app with `@public`.
+
+If all pages require sign-in, remove the sample About journey and keep the signed-in journeys in the sandbox suite. The deployed public smoke check passes when no tests match `@public`. The full sandbox suite requires at least one journey.
+
 ## 9. Polish the UX & Tooling
 
 - Turn off dev-only tooling—`ReactQueryDevtools` and `TanStackRouterDevtools` in `client/src/routes/__root.tsx`—for production builds or gate them behind `import.meta.env.DEV`.
@@ -403,6 +412,7 @@ Discard unused assets, tests, and mock data that referenced the template demos.
 
 - [ ] `npm start` launches both servers on the expected ports.
 - [ ] `dotnet test` and `cd client && npm test` succeed.
+- [ ] The [accessibility suite](README.md#accessibility-checks) passes against the customized app, and manual review covers its critical workflows.
 - [ ] `az bicep build --file infrastructure/azure/main.bicep` succeeds.
 - [ ] `az bicep build --file infrastructure/azure/github-oidc.bicep` succeeds.
 - [ ] GitHub Environment variables/secrets are configured from the OIDC bootstrap outputs.

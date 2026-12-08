@@ -3,10 +3,18 @@
 GitHub Actions is the primary deployment path. Follow [Azure deployment setup](../../README.customization.md#5-azure-deployment-setup) for the one-time OIDC bootstrap and GitHub Environment configuration.
 
 1. Run **Configure Azure** for infrastructure or runtime setting changes.
-2. Run **CI/CD** for a package deployment. Pushes to `main` deploy to test; manual runs can select test or prod.
-3. Check the deployment's application health result and verify sign-in at the app's hostname.
+2. Run **CI/CD** for a package deployment. Pushes to `main` deploy to test. Manual runs can select test or prod. Both environments run **Accessibility** in a Docker sandbox before publishing. Axe violations warn in test and stop production. A sandbox, browser, scan, or scripted interaction failure stops either deployment. [Accessibility check outcomes](../../README.md#accessibility-checks)
+3. Check application health and verify sign-in at the deployed hostname. For test deployments with public journeys, also check the deployed accessibility smoke result.
 
-Local `deploy_test.sh` and `deploy_prod.sh` are secondary operator tools. They apply runtime settings as part of deployment and do not perform the GitHub workflow's explicit application health check. Verify `/health` and sign-in after using them.
+## Direct shell deployments
+
+The local `deploy_test.sh` and `deploy_prod.sh` scripts apply runtime settings and deploy outside GitHub Actions. When building locally, run the full accessibility suite against a sandbox built from the same checkout. Use the default enforcement mode for production or `A11Y_REPORT_ONLY=true` to reproduce the test deployment check. With `BUILD_APP=false`, verify that the results correspond to the ZIP at `PACKAGE_PATH`, for example by matching its SHA-256 digest to the one recorded for the tested build. [Run the accessibility suite](../../README.md#accessibility-checks)
+
+After deploying, verify `/health` and sign-in at the deployed hostname. For a test deployment with public journeys, run the following smoke test from the repository root. Signed-in-only apps exercise their authenticated journeys in the sandbox suite. [Customize the accessibility journeys](../../README.customization.md#customize-the-accessibility-journeys)
+
+```bash
+A11Y_REPORT_ONLY=true A11Y_BASE_URL="https://<test-app-hostname>" npm run test:a11y -- --grep @public --pass-with-no-tests
+```
 
 ## Production SQL connectivity
 

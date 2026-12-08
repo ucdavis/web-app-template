@@ -20,7 +20,7 @@ export function FieldWrapper({
 
   return (
     <div className="form-control w-full">
-      <label className="label" htmlFor={controlId}>
+      <label className="label text-base-content" htmlFor={controlId}>
         <span className="label-text font-medium">{label}</span>
       </label>
       {children}

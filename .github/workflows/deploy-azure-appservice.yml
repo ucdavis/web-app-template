@@ -35,17 +35,26 @@ on:
 
 permissions:
   contents: read
-  id-token: write
+
+concurrency:
+  group: azure-${{ inputs.environment }}
+  cancel-in-progress: false
+  queue: max
 
 jobs:
+  accessibility:
+    uses: ./.github/workflows/accessibility.yml
+    with:
+      report_only: ${{ inputs.environment == 'test' }}
+
   deploy:
     name: Deploy ${{ inputs.environment }}
+    needs: accessibility
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}
-    concurrency:
-      group: azure-${{ inputs.environment }}
-      cancel-in-progress: false
-      queue: max
+    permissions:
+      contents: read
+      id-token: write
     env:
       APP_NAME: ${{ vars.APP_NAME || inputs.app_name }}
       APP_HEALTH_TIMEOUT_SECONDS: ${{ vars.APP_HEALTH_TIMEOUT_SECONDS || '60' }}
@@ -148,10 +157,6 @@ jobs:
 
           if [[ -n "$WEB_APP_NAME_INPUT" ]]; then
             web_app_name="$WEB_APP_NAME_INPUT"
-            az webapp show \
-              --resource-group "$RESOURCE_GROUP" \
-              --name "$web_app_name" \
-              --output none
           else
             mapfile -t web_apps < <(
               az webapp list \
@@ -169,7 +174,10 @@ jobs:
             web_app_name="${web_apps[0]}"
           fi
 
+          hostname="$(az webapp show --resource-group "$RESOURCE_GROUP" --name "$web_app_name" --query defaultHostName --output tsv)"
+          [[ -n "$hostname" ]] || { echo "The App Service has no default hostname."; exit 1; }
           echo "web_app_name=$web_app_name" >> "$GITHUB_OUTPUT"
+          echo "app_url=https://$hostname" >> "$GITHUB_OUTPUT"
 
       - name: Check SCM readiness
         shell: bash
@@ -211,11 +219,11 @@ jobs:
       - name: Verify application health
         shell: bash
         env:
-          WEB_APP_NAME: ${{ steps.resolve_app.outputs.web_app_name }}
+          APP_URL: ${{ steps.resolve_app.outputs.app_url }}
         run: |
           set -euo pipefail
 
-          app_url="https://${WEB_APP_NAME}.azurewebsites.net/health"
+          app_url="$APP_URL/health"
           start_time=$SECONDS
           deadline=$((start_time + APP_HEALTH_TIMEOUT_SECONDS))
           ready_count=0
@@ -254,3 +262,24 @@ jobs:
 
           echo "The package was deployed, but the application did not become healthy within ${APP_HEALTH_TIMEOUT_SECONDS} seconds."
           exit 1
+
+      - name: Install Chromium for accessibility smoke
+        if: inputs.environment == 'test'
+        working-directory: client
+        run: npx playwright install --with-deps chromium
+
+      - name: Test public accessibility on deployed test app
+        if: inputs.environment == 'test'
+        working-directory: client
+        env:
+          A11Y_BASE_URL: ${{ steps.resolve_app.outputs.app_url }}
+          A11Y_REPORT_ONLY: 'true'
+        run: npm run test:a11y -- --grep @public --pass-with-no-tests
+
+      - name: Upload deployed accessibility report
+        if: ${{ !cancelled() && inputs.environment == 'test' && hashFiles('output/playwright/report/index.html') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: accessibility-deployed-test-${{ github.run_attempt }}
+          path: output/playwright/report/
+          retention-days: 14
