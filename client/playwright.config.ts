@@ -6,6 +6,9 @@ export default defineConfig({
   reporter: [
     ['list'],
     ['html', { open: 'never', outputFolder: '../output/playwright/report' }],
+    ...(process.env.GITHUB_STEP_SUMMARY
+      ? [['./e2e/accessibility-reporter.ts'] as const]
+      : []),
   ],
   testDir: './e2e',
   use: {

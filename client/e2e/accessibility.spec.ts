@@ -6,7 +6,7 @@ import {
   signInAsSampleUser,
 } from './accessibility.ts';
 
-test('public About page', { tag: '@public' }, async ({ page }) => {
+test('public About page', async ({ page }) => {
   await openPage(page, '/about');
   await expect(page).toHaveURL('/about');
   await expect(

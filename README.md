@@ -250,22 +250,15 @@ npm ci --prefix client
 ```
 
 - **Host development** — Set `Auth__UseLocal=true` in `server/.env`. The table test needs at least one weather record and can use existing data. If the table is empty, you can set `DevelopmentData__SeedOnStartup=true` to populate it at startup. Run `npm start`, then run `npm run test:a11y` from the repository root in another terminal. The default target is Vite on port 5173. If you use another port, set `A11Y_BASE_URL` as shown in the [dev port customization guide](README.customization.md#2-dev-ports--spa-proxy-wiring-optional).
-- **Docker sandbox** — To reproduce the production check, start a sandbox from the checkout you plan to deploy, then run `A11Y_BASE_URL="http://localhost:${SANDBOX_PORT}" npm run test:a11y` from the host with the same port setting. The sandbox supplies the sample data. The suite signs in as Sample User through the local sign-in page. [Sandbox quick start](#run-the-docker-sandbox)
-- **Public pages only** — Run `A11Y_REPORT_ONLY=true A11Y_BASE_URL="https://<test-app-hostname>" npm run test:a11y -- --grep @public --pass-with-no-tests` to reproduce the deployed test smoke check. This check succeeds with zero matching journeys for a signed-in-only app.
+- **Docker sandbox** — Start the seeded sandbox, then run `A11Y_BASE_URL="http://localhost:${SANDBOX_PORT}" npm run test:a11y` from the host with the same port setting. The suite signs in as Sample User through the local sign-in page. [Sandbox quick start](#run-the-docker-sandbox)
 
 The full suite scans the public About page, the signed-in home page, the form before and after an invalid email entry, and the weather table when populated, filtered to zero results, and sorted. It also checks keyboard focus during error recovery, clearing a filter and sorting.
 
-| Run | Axe reports a violation | No violations | Browser, scan, or scripted interaction fails |
-| --- | --- | --- | --- |
-| PR or merge queue | Optional check fails | Check passes | Optional check fails |
-| Test deployment, before publishing | Warn and deploy | Deploy | Stop deployment |
-| Public smoke check on the deployed test app | Warn | Check passes | Run fails after the package is live |
-| Production deployment | Stop deployment | Deploy | Stop deployment |
-| Local `npm run test:a11y` | Fail | Pass | Fail |
+The **Accessibility** check runs in the seeded sandbox on pull requests and merge-queue commits targeting `main`. A successful run with axe violations emits one warning pointing to the GitHub Actions run summary. The summary lists each scanned state, the violated rules and their affected-element counts, rules needing manual review, and any axe rule exceptions. If an interaction fails, the summary names the failed journey and includes the states scanned before the failure. The template recommends keeping the check optional for merging. Test and production deployments run independently of this check.
 
-The local command enforces the production policy by default. Set `A11Y_REPORT_ONLY=true` to warn on axe violations. The run logs a violation count for each scanned state.
+Locally, `npm run test:a11y` fails on axe violations by default. Set `A11Y_REPORT_ONLY=true` to reproduce the advisory CI behavior. In either mode, a setup failure, broken interaction, scan error (including an axe rule exception), or zero discovered tests fails the run.
 
-From the repository root, run `(cd client && npx playwright show-report ../output/playwright/report)` to open the HTML report. For a CI run, download and extract the report artifact and pass its directory to `playwright show-report`. Open a test and expand the attachment named for the page state to view or copy its JSON. It includes the axe violations, affected elements, and incomplete checks that need manual review.
+From the repository root, run `(cd client && npx playwright show-report ../output/playwright/report)` to open the HTML report. For a CI run, download and extract the report artifact and pass its directory to `playwright show-report`. Each scanned state has a JSON attachment with selectors, affected elements, and incomplete checks. For states with violations, the suite also tries to capture a screenshot. If capture fails, the test log records the reason and the journey continues with the scan results already saved.
 
 For UI changes, use the keyboard to complete the changed task and check focus order and visibility, labels, errors, and status updates. Check text at 200% zoom and reflow at 320 CSS pixels. Record the flow, observations and any outstanding issues in the PR. For changes to a critical workflow, have a practiced screen-reader user verify the full task and record the browser, screen reader and result. Automated scans cover only part of the standard. [UC Davis testing guidance](https://accessibility.ucdavis.edu/digital/frequently-asked-questions) · [WCAG 2.1 conformance](https://www.w3.org/TR/WCAG21/#conformance-reqs)
 

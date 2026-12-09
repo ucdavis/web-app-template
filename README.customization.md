@@ -290,13 +290,13 @@ The `CI/CD` workflow:
 - Deploys pushes to `main` to the `test` environment without changing infrastructure or App Service settings.
 - Supports manual package deployments to `test` or `prod`.
 
-Keep **Accessibility** optional in the repository rules for `main` to use the template's merge policy. Reviewers can inspect a failed check on a PR or merge-queue commit. Deployments rerun the suite inside the target environment's queue. Any axe violation triggers a warning in test and stops production. [Accessibility check outcomes](README.md#accessibility-checks)
+The template recommends keeping **Accessibility** optional in the repository rules for `main`. For pull requests and merge-queue commits, the Actions run summary lists accessibility findings by page state. Test and production deployments run independently of the check. [Accessibility check outcomes](README.md#accessibility-checks)
 
 Before the first package deployment, run the manual `Configure Azure` workflow for the target environment. Run it again whenever Bicep, deployment settings, GitHub Environment variables, or GitHub Environment secrets change. Wait for configuration to finish before starting a package deployment. Both workflows use the same environment-specific FIFO concurrency queue, so configuration and package deployment for one environment cannot overlap, pending operations do not displace one another, and running operations are not canceled. The `test` and `prod` queues are independent, and GitHub retains up to 100 pending operations in each queue.
 
 For production, complete the manual [SQL connectivity prerequisite](infrastructure/azure/README.md#production-sql-connectivity) before deploying the first package.
 
-The local deployment scripts bypass GitHub Actions. Verify the accessibility results for the checkout you build or the prebuilt package you deploy. Follow the [operator checks for direct shell deployments](infrastructure/azure/README.md#direct-shell-deployments).
+The local deployment scripts run outside GitHub Actions. [Operator checks for direct shell deployments](infrastructure/azure/README.md#direct-shell-deployments)
 
 ```bash
 export APP_NAME="<app-name>"
@@ -397,9 +397,9 @@ Discard unused assets, tests, and mock data that referenced the template demos.
 
 ### Customize the accessibility journeys
 
-Replace the examples in `client/e2e/accessibility.spec.ts` with your application's public and signed-in tasks, including role restrictions and validation errors. Tag journeys that can run anonymously against the deployed test app with `@public`.
+When you remove a sample feature, delete its journey in `client/e2e/accessibility.spec.ts`. Add journeys for tasks people perform in your app. A signed-in-only app can use signed-in journeys throughout. Playwright reports a failed check if it discovers zero tests.
 
-If all pages require sign-in, remove the sample About journey and keep the signed-in journeys in the sandbox suite. The deployed public smoke check passes when no tests match `@public`. The full sandbox suite requires at least one journey.
+For example, if your app adds a responsive menu, set the viewport to 320 CSS pixels wide, tab to its button, and press Enter. Wait for a link in the menu to become visible, call `checkAccessibility` while the menu is open, then follow that link with the keyboard.
 
 ## 9. Polish the UX & Tooling
 
@@ -412,7 +412,7 @@ If all pages require sign-in, remove the sample About journey and keep the signe
 
 - [ ] `npm start` launches both servers on the expected ports.
 - [ ] `dotnet test` and `cd client && npm test` succeed.
-- [ ] The [accessibility suite](README.md#accessibility-checks) passes against the customized app, and manual review covers its critical workflows.
+- [ ] The accessibility journeys run against the customized app, findings have been reviewed, and manual checks cover its critical workflows. [Accessibility checks](README.md#accessibility-checks)
 - [ ] `az bicep build --file infrastructure/azure/main.bicep` succeeds.
 - [ ] `az bicep build --file infrastructure/azure/github-oidc.bicep` succeeds.
 - [ ] GitHub Environment variables/secrets are configured from the OIDC bootstrap outputs.

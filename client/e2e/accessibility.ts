@@ -39,11 +39,47 @@ export async function checkAccessibility(page: Page, state: string) {
     contentType: 'application/json',
   });
 
+  const ruleErrors = incomplete.flatMap(({ error, id }) =>
+    error ? [`${id}: ${error.message}`] : []
+  );
+  expect.soft(ruleErrors, `axe rule errors for ${state}`).toEqual([]);
+
+  if (violations.length > 0) {
+    const screenshot = await page
+      .screenshot({ timeout: 3000 })
+      .catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : String(error);
+        process.stderr.write(
+          `Screenshot unavailable for ${state}: ${message.split(/[\n\r]/, 1)[0]}\n`
+        );
+      });
+    if (screenshot) {
+      await test.info().attach(`${state}.png`, {
+        body: screenshot,
+        contentType: 'image/png',
+      });
+    }
+  }
+
   const summary = `WCAG 2.1 A/AA violations for ${state}: ${violations.length}`;
   if (process.env.A11Y_REPORT_ONLY === 'true' && violations.length > 0) {
-    const prefix =
-      process.env.GITHUB_ACTIONS === 'true' ? '::warning::' : 'Warning: ';
-    process.stderr.write(`${prefix}${summary}\n`);
+    if (process.env.GITHUB_STEP_SUMMARY) {
+      process.stdout.write(`${summary}\n`);
+      return;
+    }
+    for (const { id, nodes } of violations) {
+      const selector = JSON.stringify(nodes[0]?.target ?? []);
+      const message = `${state}: ${id} affects ${nodes.length} element(s). Example selector: ${selector}`;
+      if (process.env.GITHUB_ACTIONS === 'true') {
+        const escaped = message
+          .replaceAll('%', '%25')
+          .replaceAll('\r', '%0D')
+          .replaceAll('\n', '%0A');
+        process.stderr.write(`::warning::${escaped}\n`);
+      } else {
+        process.stderr.write(`Warning: ${message}\n`);
+      }
+    }
     return;
   }
 

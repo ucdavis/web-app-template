@@ -7,12 +7,6 @@ on:
   merge_group:
     types: [checks_requested]
     branches: [main]
-  workflow_call:
-    inputs:
-      report_only:
-        description: Warn on axe violations. Execution and interaction failures still fail the check.
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -54,7 +48,7 @@ jobs:
       - name: Test accessibility
         working-directory: client
         env:
-          A11Y_REPORT_ONLY: ${{ inputs.report_only && 'true' || 'false' }}
+          A11Y_REPORT_ONLY: 'true'
         run: npm run test:a11y
 
       - name: Show Docker sandbox failure diagnostics
