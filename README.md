@@ -238,6 +238,30 @@ After sign-in, `/login?returnUrl=...` accepts only local paths such as `/fetch?s
 - Use `npm run test:watch` inside `client/` for red/green feedback while you work.
 - Tests run against a jsdom environment with Testing Library so you do not need the backend running.
 
+### Accessibility checks
+
+UC requires WCAG 2.1 Level AA, including for applications behind sign-in. The browser tests use Playwright and axe to check rendered pages and interactive states for WCAG 2.1 Level A and AA violations. [UC accessibility policy](https://policy.ucop.edu/doc/7000611/IMT-1300#page=5)
+
+From the repository root, install the client dependencies and Playwright's Chromium browser.
+
+```bash
+npm ci --prefix client
+(cd client && npx playwright install chromium)
+```
+
+- **Host development** — Set `Auth__UseLocal=true` in `server/.env`. The table test needs at least one weather record and can use existing data. If the table is empty, you can set `DevelopmentData__SeedOnStartup=true` to populate it at startup. Run `npm start`, then run `npm run test:a11y` from the repository root in another terminal. The default target is Vite on port 5173. If you use another port, set `A11Y_BASE_URL` as shown in the [dev port customization guide](README.customization.md#2-dev-ports--spa-proxy-wiring-optional).
+- **Docker sandbox** — Start the seeded sandbox, then run `A11Y_BASE_URL="http://localhost:${SANDBOX_PORT}" npm run test:a11y` from the host with the same port setting. The suite signs in as Sample User through the local sign-in page. [Sandbox quick start](#run-the-docker-sandbox)
+
+The full suite scans the public About page, the signed-in home page, the form before and after an invalid email entry, and the weather table when populated, filtered to zero results, and sorted. It also checks keyboard focus during error recovery, clearing a filter and sorting.
+
+The **Accessibility** check runs in the seeded sandbox on pull requests and merge-queue commits targeting `main`. A successful run with axe violations emits one warning pointing to the GitHub Actions run summary. The summary lists each scanned state, the violated rules and their affected-element counts, rules needing manual review, and any axe rule exceptions. If an interaction fails, the summary names the failed journey and includes the states scanned before the failure. The template recommends keeping the check optional for merging. Test and production deployments run independently of this check.
+
+Locally, `npm run test:a11y` fails on axe violations by default. Set `A11Y_REPORT_ONLY=true` to reproduce the advisory CI behavior. In either mode, a setup failure, broken interaction, scan error (including an axe rule exception), or zero discovered tests fails the run.
+
+From the repository root, run `(cd client && npx playwright show-report ../output/playwright/report)` to open the HTML report. For a CI run, download and extract the report artifact and pass its directory to `playwright show-report`. Each scanned state has a JSON attachment with selectors, affected elements, and incomplete checks. For states with violations, the suite also tries to capture a screenshot. If capture fails, the test log records the reason and the journey continues with the scan results already saved.
+
+For UI changes, use the keyboard to complete the changed task and check focus order and visibility, labels, errors, and status updates. Check text at 200% zoom and reflow at 320 CSS pixels. Record the flow, observations and any outstanding issues in the PR. For changes to a critical workflow, have a practiced screen-reader user verify the full task and record the browser, screen reader and result. Automated scans cover only part of the standard. [UC Davis testing guidance](https://accessibility.ucdavis.edu/digital/frequently-asked-questions) · [WCAG 2.1 conformance](https://www.w3.org/TR/WCAG21/#conformance-reqs)
+
 ### Server tests
 
 - Run `dotnet test` from the repository root to execute the .NET test project included in `app.sln`.

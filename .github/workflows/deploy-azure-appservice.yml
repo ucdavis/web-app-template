@@ -35,17 +35,20 @@ on:
 
 permissions:
   contents: read
-  id-token: write
+
+concurrency:
+  group: azure-${{ inputs.environment }}
+  cancel-in-progress: false
+  queue: max
 
 jobs:
   deploy:
     name: Deploy ${{ inputs.environment }}
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}
-    concurrency:
-      group: azure-${{ inputs.environment }}
-      cancel-in-progress: false
-      queue: max
+    permissions:
+      contents: read
+      id-token: write
     env:
       APP_NAME: ${{ vars.APP_NAME || inputs.app_name }}
       APP_HEALTH_TIMEOUT_SECONDS: ${{ vars.APP_HEALTH_TIMEOUT_SECONDS || '60' }}
@@ -148,10 +151,6 @@ jobs:
 
           if [[ -n "$WEB_APP_NAME_INPUT" ]]; then
             web_app_name="$WEB_APP_NAME_INPUT"
-            az webapp show \
-              --resource-group "$RESOURCE_GROUP" \
-              --name "$web_app_name" \
-              --output none
           else
             mapfile -t web_apps < <(
               az webapp list \
@@ -169,7 +168,10 @@ jobs:
             web_app_name="${web_apps[0]}"
           fi
 
+          hostname="$(az webapp show --resource-group "$RESOURCE_GROUP" --name "$web_app_name" --query defaultHostName --output tsv)"
+          [[ -n "$hostname" ]] || { echo "The App Service has no default hostname."; exit 1; }
           echo "web_app_name=$web_app_name" >> "$GITHUB_OUTPUT"
+          echo "app_url=https://$hostname" >> "$GITHUB_OUTPUT"
 
       - name: Check SCM readiness
         shell: bash
@@ -211,11 +213,11 @@ jobs:
       - name: Verify application health
         shell: bash
         env:
-          WEB_APP_NAME: ${{ steps.resolve_app.outputs.web_app_name }}
+          APP_URL: ${{ steps.resolve_app.outputs.app_url }}
         run: |
           set -euo pipefail
 
-          app_url="https://${WEB_APP_NAME}.azurewebsites.net/health"
+          app_url="$APP_URL/health"
           start_time=$SECONDS
           deadline=$((start_time + APP_HEALTH_TIMEOUT_SECONDS))
           ready_count=0

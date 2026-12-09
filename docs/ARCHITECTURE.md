@@ -154,11 +154,16 @@ Responsibilities:
 - Deploys pushes to `main` to the `test` GitHub Environment
 - Supports manual deployments to `test` or `prod`
 
+### `.github/workflows/accessibility.yml`
+
+- Runs the optional **Accessibility** check against the seeded Docker sandbox for pull requests and merge-queue commits targeting `main`
+- Publishes a per-state Actions summary and uploads the detailed Playwright report. A successful run with axe violations emits one warning. Setup failures, scan errors, failed interactions, and zero discovered tests fail the check. [Accessibility check outcomes](../README.md#accessibility-checks)
+
 ### `.github/workflows/deploy-azure-appservice.yml`
 
 Responsibilities:
 
-- Provides the reusable App Service deployment job
+- Shares the target environment's Azure queue with the configuration workflow
 - Builds, tests, publishes, and packages the app
 - Logs in to Azure with GitHub OIDC
 - Resolves the existing App Service by environment tags or an explicit name

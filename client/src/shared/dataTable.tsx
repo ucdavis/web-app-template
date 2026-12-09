@@ -1,6 +1,6 @@
 'use no memo';
 
-import type { ReactNode } from 'react';
+import { type ReactNode, useRef } from 'react';
 import {
   ColumnDef,
   flexRender,
@@ -34,6 +34,7 @@ export const DataTable = <TData extends object>({
   initialState,
   tableActions,
 }: DataTableProps<TData>) => {
+  const searchInput = useRef<HTMLInputElement>(null);
   // see note in https://tanstack.com/table/latest/docs/installation#react-table.  Added "use no memo" just to be safe but it's unnecessary.
   // once tanstack updates their docs and makes sure it works w/ react compiler (even though we aren't using it yet), we can remove this comment
   // eslint-disable-next-line react-hooks/incompatible-library
@@ -74,6 +75,7 @@ export const DataTable = <TData extends object>({
           className="grow"
           onChange={(e) => table.setGlobalFilter(e.target.value)}
           placeholder={filterPlaceholder}
+          ref={searchInput}
           type="text"
           value={table.getState().globalFilter ?? ''}
         />
@@ -81,7 +83,10 @@ export const DataTable = <TData extends object>({
           <button
             aria-label="Clear table search"
             className="btn btn-ghost btn-sm btn-circle"
-            onClick={() => table.setGlobalFilter('')}
+            onClick={() => {
+              table.setGlobalFilter('');
+              searchInput.current?.focus();
+            }}
             type="button"
           >
             <svg
@@ -121,7 +126,7 @@ export const DataTable = <TData extends object>({
         {' '}
         {/* enables horizontal scroll on small screens */}
         <table className="table table-zebra w-full">
-          <thead>
+          <thead className="text-base-content">
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id}>
                 {headerGroup.headers.map((header) => (
